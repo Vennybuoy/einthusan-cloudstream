@@ -1,5 +1,6 @@
 package com.einthusan
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.LoadResponse.Companion.addTrailer
 import com.lagradost.cloudstream3.utils.AppUtils.parseJson
@@ -109,25 +110,29 @@ class EinthusanProvider : MainAPI() {
             cookies = page.cookies,
         ).parsedSafe<AjaxResponse>() ?: return false
 
-        val links = res.Data?.EJLinks?.let { parseJson<EJLinks>(decode(it)) } ?: return false
-        links.HLSLink?.takeIf { it.isNotBlank() }?.let {
+        val links = res.data?.ejLinks?.let { parseJson<EJLinks>(decode(it)) } ?: return false
+        links.hlsLink?.takeIf { it.isNotBlank() }?.let {
             callback(newExtractorLink(name, "$name HLS", it, ExtractorLinkType.M3U8) {
                 referer = "$mainUrl/"
             })
         }
-        links.MP4Link?.takeIf { it.isNotBlank() }?.let {
+        links.mp4Link?.takeIf { it.isNotBlank() }?.let {
             callback(newExtractorLink(name, "$name MP4", it, ExtractorLinkType.VIDEO) {
                 referer = "$mainUrl/"
             })
         }
-        return links.HLSLink != null || links.MP4Link != null
+        return !links.hlsLink.isNullOrBlank() || !links.mp4Link.isNullOrBlank()
     }
 
     // Site's obfuscation: the char at index 10-11 is swapped with the last char before base64.
     private fun decode(s: String): String =
         base64Decode(s.substring(0, 10) + s.last() + s.substring(12, s.length - 1))
 
-    data class AjaxResponse(val Data: AjaxData?)
-    data class AjaxData(val EJLinks: String?)
-    data class EJLinks(val MP4Link: String?, val HLSLink: String?)
+    // The site uses capitalized JSON keys; Jackson would otherwise expect lowercase ones.
+    data class AjaxResponse(@JsonProperty("Data") val data: AjaxData?)
+    data class AjaxData(@JsonProperty("EJLinks") val ejLinks: String?)
+    data class EJLinks(
+        @JsonProperty("MP4Link") val mp4Link: String?,
+        @JsonProperty("HLSLink") val hlsLink: String?,
+    )
 }
