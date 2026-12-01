@@ -1,5 +1,6 @@
 package com.einthusan
 
+import android.util.Log
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.LoadResponse.Companion.addTrailer
@@ -88,11 +89,14 @@ class EinthusanProvider : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
+        Log.d(TAG, "loadLinks: $data")
         val page = app.get(data)
         val doc = page.document
-        val player = doc.selectFirst("#UIVideoPlayer") ?: return false
+        val player = doc.selectFirst("#UIVideoPlayer")
+            ?: return false.also { Log.d(TAG, "no #UIVideoPlayer (status ${page.code})") }
         val contentId = player.attr("data-content-id")
-        val csrf = doc.selectFirst("html")?.attr("data-pageid") ?: return false
+        val csrf = doc.selectFirst("html")?.attr("data-pageid")
+            ?: return false.also { Log.d(TAG, "no data-pageid") }
         val lang = Regex("lang=([a-z]+)").find(data)?.groupValues?.get(1) ?: "telugu"
         // The site's script path carries its current versions, e.g. "jscache/12.365/arc65.js".
         val versions = Regex("""jscache/(\d+)\.(\d+)/arc""").find(page.text)?.groupValues
@@ -100,7 +104,8 @@ class EinthusanProvider : MainAPI() {
         val appVersion = versions?.get(2) ?: "365"
 
         // The real stream links come from this ajax call; the ones in the HTML are placeholders.
-        val res = app.post(
+        Log.d(TAG, "id=$contentId lang=$lang versions=$arcVersion.$appVersion cookies=${page.cookies.keys}")
+        val ajax = app.post(
             "$mainUrl/ajax/movie/watch/$contentId/?lang=$lang",
             data = mapOf(
                 "xEvent" to "UIVideoPlayer.PingOutcome",
@@ -113,9 +118,12 @@ class EinthusanProvider : MainAPI() {
             headers = mapOf("X-Requested-With" to "XMLHttpRequest"),
             referer = data,
             cookies = page.cookies,
-        ).parsedSafe<AjaxResponse>() ?: return false
+        )
+        Log.d(TAG, "ajax ${ajax.code}: ${ajax.text.take(300)}")
+        val res = ajax.parsedSafe<AjaxResponse>() ?: return false
 
         val links = res.data?.ejLinks?.let { parseJson<EJLinks>(decode(it)) } ?: return false
+        Log.d(TAG, "hls=${links.hlsLink} mp4=${links.mp4Link}")
         links.hlsLink?.takeIf { it.isNotBlank() }?.let {
             callback(newExtractorLink(name, "$name HLS", it, ExtractorLinkType.M3U8) {
                 referer = "$mainUrl/"
@@ -127,6 +135,10 @@ class EinthusanProvider : MainAPI() {
             })
         }
         return !links.hlsLink.isNullOrBlank() || !links.mp4Link.isNullOrBlank()
+    }
+
+    companion object {
+        private const val TAG = "VenIND"
     }
 
     // Site's obfuscation: the char at index 10-11 is swapped with the last char before base64.
