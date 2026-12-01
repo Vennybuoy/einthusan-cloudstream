@@ -10,7 +10,7 @@ import org.jsoup.nodes.Element
 
 class EinthusanProvider : MainAPI() {
     override var mainUrl = "https://einthusan.tv"
-    override var name = "Einthusan"
+    override var name = "VenIND"
     override var lang = "te"
     override val hasMainPage = true
     override val supportedTypes = setOf(TvType.Movie)
