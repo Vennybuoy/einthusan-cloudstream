@@ -94,7 +94,7 @@ class EinthusanProvider : MainAPI() {
         CommonActivity.showToast("VenIND: getting links...", Toast.LENGTH_SHORT)
         fetchLinks(data, callback)
     } catch (e: Throwable) {
-        if (e is kotlinx.coroutines.CancellationException) throw e
+        if (e is java.util.concurrent.CancellationException) throw e
         fail("error: ${e.javaClass.simpleName}: ${e.message}")
     }
 
