@@ -91,13 +91,15 @@ class EinthusanProvider : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean = try {
+        CommonActivity.showToast("VenIND: getting links...", Toast.LENGTH_SHORT)
         fetchLinks(data, callback)
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
         fail("error: ${e.javaClass.simpleName}: ${e.message}")
     }
 
     private suspend fun fetchLinks(data: String, callback: (ExtractorLink) -> Unit): Boolean {
-        Log.d(TAG, "loadLinks: $data")
+        Log.i(TAG, "loadLinks: $data")
         val page = app.get(data)
         val doc = page.document
         val player = doc.selectFirst("#UIVideoPlayer")
@@ -112,7 +114,7 @@ class EinthusanProvider : MainAPI() {
         val appVersion = versions?.get(2) ?: "365"
 
         // The real stream links come from this ajax call; the ones in the HTML are placeholders.
-        Log.d(TAG, "id=$contentId lang=$lang versions=$arcVersion.$appVersion cookies=${page.cookies.keys}")
+        Log.i(TAG, "id=$contentId lang=$lang versions=$arcVersion.$appVersion cookies=${page.cookies.keys}")
         val ajax = app.post(
             "$mainUrl/ajax/movie/watch/$contentId/?lang=$lang",
             data = mapOf(
@@ -128,12 +130,12 @@ class EinthusanProvider : MainAPI() {
             cookies = page.cookies,
         )
         val body = ajax.text
-        Log.d(TAG, "ajax ${ajax.code}: ${body.take(300)}")
+        Log.i(TAG, "ajax ${ajax.code}: ${body.take(300)}")
         val ejLinks = ajax.parsedSafe<AjaxResponse>()?.data?.ejLinks
             ?: return fail("site reply (HTTP ${ajax.code}, cookies ${page.cookies.keys}): ${body.take(150)}")
 
         val links = parseJson<EJLinks>(decode(ejLinks))
-        Log.d(TAG, "hls=${links.hlsLink} mp4=${links.mp4Link}")
+        Log.i(TAG, "hls=${links.hlsLink} mp4=${links.mp4Link}")
         links.hlsLink?.takeIf { it.isNotBlank() }?.let {
             callback(newExtractorLink(name, "$name HLS", it, ExtractorLinkType.M3U8) {
                 referer = "$mainUrl/"
@@ -152,7 +154,7 @@ class EinthusanProvider : MainAPI() {
 
     // Shows why playback failed on screen (easier than Logcat on a TV), and logs it.
     private fun fail(reason: String): Boolean {
-        Log.d(TAG, reason)
+        Log.i(TAG, reason)
         CommonActivity.showToast("VenIND: $reason", Toast.LENGTH_LONG)
         return false
     }

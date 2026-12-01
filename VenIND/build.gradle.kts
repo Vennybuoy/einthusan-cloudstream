@@ -1,5 +1,5 @@
 // Use an integer for version numbers
-version = 5
+version = 6
 
 cloudstream {
     description = "Indian movies (Telugu, Tamil, Hindi, Malayalam, Kannada, ...) from einthusan.tv"
