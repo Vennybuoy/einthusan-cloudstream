@@ -94,6 +94,10 @@ class EinthusanProvider : MainAPI() {
         val contentId = player.attr("data-content-id")
         val csrf = doc.selectFirst("html")?.attr("data-pageid") ?: return false
         val lang = Regex("lang=([a-z]+)").find(data)?.groupValues?.get(1) ?: "telugu"
+        // The site's script path carries its current versions, e.g. "jscache/12.365/arc65.js".
+        val versions = Regex("""jscache/(\d+)\.(\d+)/arc""").find(page.text)?.groupValues
+        val arcVersion = versions?.get(1) ?: "12"
+        val appVersion = versions?.get(2) ?: "365"
 
         // The real stream links come from this ajax call; the ones in the HTML are placeholders.
         val res = app.post(
@@ -101,8 +105,9 @@ class EinthusanProvider : MainAPI() {
             data = mapOf(
                 "xEvent" to "UIVideoPlayer.PingOutcome",
                 "xJson" to """{"EJOutcomes":"${player.attr("data-ejpingables")}","NativeHLS":false}""",
-                "arcVersion" to "3",
-                "appVersion" to "59",
+                "arcVersion" to arcVersion,
+                "appVersion" to appVersion,
+                "tabID" to csrf + (0..999).random(),
                 "gorilla.csrf.Token" to csrf,
             ),
             headers = mapOf("X-Requested-With" to "XMLHttpRequest"),
