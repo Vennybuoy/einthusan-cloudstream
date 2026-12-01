@@ -96,7 +96,7 @@ class EinthusanProvider : MainAPI() {
         CommonActivity.showToast("VenIND: getting links...", Toast.LENGTH_SHORT)
         // The site sometimes rejects the first try (HTTP 403), so retry a few times.
         var error: String? = null
-        for (attempt in 1..3) {
+        for (attempt in 1..6) {
             error = fetchLinks(data, callback) ?: break
             Log.i(TAG, "attempt $attempt failed: $error")
         }
