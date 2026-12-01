@@ -1,5 +1,7 @@
 package com.einthusan
 
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.widget.Toast
 import com.fasterxml.jackson.annotation.JsonProperty
@@ -153,9 +155,13 @@ class EinthusanProvider : MainAPI() {
     }
 
     // Shows why playback failed on screen (easier than Logcat on a TV), and logs it.
+    // Delayed so CloudStream's own "No links found" toast doesn't replace it.
     private fun fail(reason: String): Boolean {
         Log.i(TAG, reason)
-        CommonActivity.showToast("VenIND: $reason", Toast.LENGTH_LONG)
+        val handler = Handler(Looper.getMainLooper())
+        listOf(2500L, 6500L).forEach { delay ->
+            handler.postDelayed({ CommonActivity.showToast("VenIND: $reason", Toast.LENGTH_LONG) }, delay)
+        }
         return false
     }
 
