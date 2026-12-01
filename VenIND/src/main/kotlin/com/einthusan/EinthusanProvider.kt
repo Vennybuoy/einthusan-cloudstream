@@ -1,8 +1,10 @@
 package com.einthusan
 
 import android.util.Log
+import android.widget.Toast
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.lagradost.cloudstream3.*
+import com.lagradost.cloudstream3.CommonActivity
 import com.lagradost.cloudstream3.LoadResponse.Companion.addTrailer
 import com.lagradost.cloudstream3.utils.AppUtils.parseJson
 import com.lagradost.cloudstream3.utils.ExtractorLink
@@ -88,15 +90,21 @@ class EinthusanProvider : MainAPI() {
         isCasting: Boolean,
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
-    ): Boolean {
+    ): Boolean = try {
+        fetchLinks(data, callback)
+    } catch (e: Exception) {
+        fail("error: ${e.javaClass.simpleName}: ${e.message}")
+    }
+
+    private suspend fun fetchLinks(data: String, callback: (ExtractorLink) -> Unit): Boolean {
         Log.d(TAG, "loadLinks: $data")
         val page = app.get(data)
         val doc = page.document
         val player = doc.selectFirst("#UIVideoPlayer")
-            ?: return false.also { Log.d(TAG, "no #UIVideoPlayer (status ${page.code})") }
+            ?: return fail("movie page has no player (HTTP ${page.code})")
         val contentId = player.attr("data-content-id")
         val csrf = doc.selectFirst("html")?.attr("data-pageid")
-            ?: return false.also { Log.d(TAG, "no data-pageid") }
+            ?: return fail("movie page has no token")
         val lang = Regex("lang=([a-z]+)").find(data)?.groupValues?.get(1) ?: "telugu"
         // The site's script path carries its current versions, e.g. "jscache/12.365/arc65.js".
         val versions = Regex("""jscache/(\d+)\.(\d+)/arc""").find(page.text)?.groupValues
@@ -119,10 +127,12 @@ class EinthusanProvider : MainAPI() {
             referer = data,
             cookies = page.cookies,
         )
-        Log.d(TAG, "ajax ${ajax.code}: ${ajax.text.take(300)}")
-        val res = ajax.parsedSafe<AjaxResponse>() ?: return false
+        val body = ajax.text
+        Log.d(TAG, "ajax ${ajax.code}: ${body.take(300)}")
+        val ejLinks = ajax.parsedSafe<AjaxResponse>()?.data?.ejLinks
+            ?: return fail("site reply (HTTP ${ajax.code}, cookies ${page.cookies.keys}): ${body.take(150)}")
 
-        val links = res.data?.ejLinks?.let { parseJson<EJLinks>(decode(it)) } ?: return false
+        val links = parseJson<EJLinks>(decode(ejLinks))
         Log.d(TAG, "hls=${links.hlsLink} mp4=${links.mp4Link}")
         links.hlsLink?.takeIf { it.isNotBlank() }?.let {
             callback(newExtractorLink(name, "$name HLS", it, ExtractorLinkType.M3U8) {
@@ -134,7 +144,17 @@ class EinthusanProvider : MainAPI() {
                 referer = "$mainUrl/"
             })
         }
-        return !links.hlsLink.isNullOrBlank() || !links.mp4Link.isNullOrBlank()
+        if (links.hlsLink.isNullOrBlank() && links.mp4Link.isNullOrBlank()) {
+            return fail("site sent empty links")
+        }
+        return true
+    }
+
+    // Shows why playback failed on screen (easier than Logcat on a TV), and logs it.
+    private fun fail(reason: String): Boolean {
+        Log.d(TAG, reason)
+        CommonActivity.showToast("VenIND: $reason", Toast.LENGTH_LONG)
+        return false
     }
 
     companion object {
