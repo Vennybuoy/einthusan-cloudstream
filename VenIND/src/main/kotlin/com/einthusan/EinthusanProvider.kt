@@ -94,21 +94,31 @@ class EinthusanProvider : MainAPI() {
         callback: (ExtractorLink) -> Unit
     ): Boolean = try {
         CommonActivity.showToast("VenIND: getting links...", Toast.LENGTH_SHORT)
-        fetchLinks(data, callback)
+        // The site sometimes rejects the first try (HTTP 403), so retry a few times.
+        var error: String? = null
+        for (attempt in 1..3) {
+            error = fetchLinks(data, callback) ?: break
+            Log.i(TAG, "attempt $attempt failed: $error")
+        }
+        if (error == null) true else fail(error)
     } catch (e: Throwable) {
         if (e is java.util.concurrent.CancellationException) throw e
         fail("error: ${e.javaClass.simpleName}: ${e.message}")
     }
 
-    private suspend fun fetchLinks(data: String, callback: (ExtractorLink) -> Unit): Boolean {
+    /** Returns null on success, or the reason it failed. */
+    private suspend fun fetchLinks(data: String, callback: (ExtractorLink) -> Unit): String? {
         Log.i(TAG, "loadLinks: $data")
-        val page = app.get(data)
+        // A unique throwaway parameter forces a fresh page: a cached copy carries an old token
+        // that no longer matches the site's cookie, and the site then answers 403.
+        val sep = if ('?' in data) '&' else '?'
+        val page = app.get("$data${sep}_=${System.currentTimeMillis()}", cacheTime = 0)
         val doc = page.document
         val player = doc.selectFirst("#UIVideoPlayer")
-            ?: return fail("movie page has no player (HTTP ${page.code})")
+            ?: return "movie page has no player (HTTP ${page.code})"
         val contentId = player.attr("data-content-id")
         val csrf = doc.selectFirst("html")?.attr("data-pageid")
-            ?: return fail("movie page has no token")
+            ?: return "movie page has no token"
         val lang = Regex("lang=([a-z]+)").find(data)?.groupValues?.get(1) ?: "telugu"
         // The site's script path carries its current versions, e.g. "jscache/12.365/arc65.js".
         val versions = Regex("""jscache/(\d+)\.(\d+)/arc""").find(page.text)?.groupValues
@@ -134,7 +144,7 @@ class EinthusanProvider : MainAPI() {
         val body = ajax.text
         Log.i(TAG, "ajax ${ajax.code}: ${body.take(300)}")
         val ejLinks = ajax.parsedSafe<AjaxResponse>()?.data?.ejLinks
-            ?: return fail("site reply (HTTP ${ajax.code}, cookies ${page.cookies.keys}): ${body.take(150)}")
+            ?: return "site reply (HTTP ${ajax.code}, cookies ${page.cookies.keys}): ${body.take(150)}"
 
         val links = parseJson<EJLinks>(decode(ejLinks))
         Log.i(TAG, "hls=${links.hlsLink} mp4=${links.mp4Link}")
@@ -149,9 +159,9 @@ class EinthusanProvider : MainAPI() {
             })
         }
         if (links.hlsLink.isNullOrBlank() && links.mp4Link.isNullOrBlank()) {
-            return fail("site sent empty links")
+            return "site sent empty links"
         }
-        return true
+        return null
     }
 
     // Shows why playback failed on screen (easier than Logcat on a TV), and logs it.
