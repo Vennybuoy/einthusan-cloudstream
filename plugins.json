@@ -1,0 +1,22 @@
+[
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=einthusan.tv&sz=%size%",
+        "fileHash": "sha256-2cd82553030d3500304c559e0058fa33e99dd0d17d3154b43eb4e220084b4da5",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/Vennybuoy/einthusan-cloudstream",
+        "fileSize": 21423,
+        "status": 3,
+        "language": "te",
+        "authors": [
+            "venkatpro"
+        ],
+        "tvTypes": [
+            "Movie"
+        ],
+        "version": 9,
+        "internalName": "VenIND",
+        "description": "Indian movies (Telugu, Tamil, Hindi, Malayalam, Kannada, ...) from einthusan.tv",
+        "url": "https://raw.githubusercontent.com/Vennybuoy/einthusan-cloudstream/builds/VenIND.cs3",
+        "name": "VenIND"
+    }
+]
